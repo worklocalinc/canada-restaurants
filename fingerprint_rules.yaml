@@ -1,0 +1,1562 @@
+# restaurant-fingerprint — bundled provider detection rules
+# Each provider has declarative 'signals' across layers: url/dns(cname)/header/script(src)/iframe(src)/html/text/link(href)/meta.
+# A signal matches -> add its weight. Sum weights per provider; highest sum wins. confidence = min(1.0, sum).
+# Schema reference below, then all providers.
+# ============================================================
+
+## SCHEMA (fingerprints/_schema.md):
+# # Fingerprint YAML schema
+# 
+# Each provider gets one YAML file: `fingerprints/<slug>.yaml`.
+# 
+# ```yaml
+# slug: chownow              # unique short id
+# name: ChowNow              # display name
+# category: ordering         # ordering | website-builder | pos | aggregator | reservations
+# website: https://chownow.com
+# notes: |
+#   Optional human notes.
+# 
+# signals:                   # list of detection rules; matches stack additively
+#   - layer: header          # dns | header | cookie | html | meta | script | iframe | link | text | url | tls
+#     field: server          # field within layer (header name, cookie name, meta name, etc.)
+#     match: "(?i)chownow"   # regex
+#     weight: 0.9            # 0..1
+#     note: "Server header advertises ChowNow"
+# 
+#   - layer: html
+#     pattern: '(?i)chownow\.com/widget'
+#     weight: 0.8
+# 
+#   - layer: script
+#     src_pattern: '(?i)chownow\.com'
+#     weight: 1.0
+# 
+#   - layer: iframe
+#     src_pattern: '(?i)order\.chownow\.com'
+#     weight: 1.0
+# 
+#   - layer: text
+#     pattern: '(?i)powered by chownow'
+#     weight: 1.0
+# 
+#   - layer: cookie
+#     name_pattern: '(?i)^cn_'
+#     weight: 0.7
+# 
+#   - layer: dns
+#     a_record: 198.27.74.33   # exact IP match (for our own platforms)
+#     weight: 1.0
+# 
+#   - layer: dns
+#     cname_pattern: '(?i)\.chownow\.com$'
+#     weight: 1.0
+# 
+#   - layer: meta
+#     name: generator
+#     content_pattern: '(?i)wix'
+#     weight: 0.9
+# 
+# # A scan returns the provider whose summed signal weight is highest, with
+# # minimum threshold (default 0.5) to declare a positive match. Below that, the
+# # site is labelled "custom".
+# ```
+# 
+# ## Layers
+# 
+# - `dns` — A record, CNAME, NS
+# - `tls` — cert issuer, SAN
+# - `header` — HTTP response header (field = name)
+# - `cookie` — Set-Cookie (name_pattern + optional value_pattern)
+# - `html` — full HTML body regex
+# - `meta` — `<meta>` tags (name + content_pattern, or property + content_pattern)
+# - `script` — `<script src=>` (src_pattern)
+# - `iframe` — `<iframe src=>` (src_pattern)
+# - `link` — `<link href=>` (href_pattern, optional rel)
+# - `text` — visible text content (after stripping tags)
+# - `url` — final URL after redirects (pattern)
+# - `analytics` — extracted GTM/GA/FB IDs (id_pattern)
+
+# ============================================================
+# ---- aloha_ncr.yaml ----
+slug: aloha_ncr
+name: NCR Aloha Online Ordering
+category: ordering
+website: https://www.ncr.com/restaurants/aloha-online-ordering
+
+signals:
+  - layer: url
+    pattern: '(?i)ncrsilver|alohaorderonline\.com|aoo\.alohaorderonline'
+    weight: 1.0
+  - layer: iframe
+    src_pattern: '(?i)alohaorderonline\.com'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)alohaorderonline\.com|ncrcloud'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by aloha|ncr aloha'
+    weight: 0.9
+  - layer: dns
+    cname_pattern: '(?i)\.alohaorderonline\.com$'
+    weight: 1.0
+
+---
+# ---- bbot.yaml ----
+slug: bbot
+name: Bbot (DoorDash)
+category: ordering
+website: https://bbot.menu
+notes: Acquired by DoorDash in 2022. QR-code ordering.
+
+signals:
+  - layer: url
+    pattern: '(?i)bbot\.menu'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(cdn|app)\.bbot\.menu|bbot-cdn'
+    weight: 1.0
+  - layer: iframe
+    src_pattern: '(?i)bbot\.menu'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by bbot'
+    weight: 1.0
+  - layer: dns
+    cname_pattern: '(?i)\.bbot\.menu$'
+    weight: 1.0
+
+---
+# ---- bentobox.yaml ----
+slug: bentobox
+name: BentoBox
+category: website-builder
+website: https://getbento.com
+
+signals:
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)bentobox'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(cdn|assets|app)\.getbento\.com'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)getbento\.com'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)getbento\.com'
+    weight: 0.7
+
+  - layer: text
+    pattern: '(?i)powered by bentobox|made by bentobox'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)bento-|getbento'
+    weight: 0.6
+
+  - layer: dns
+    cname_pattern: '(?i)\.getbento\.com$'
+    weight: 1.0
+
+---
+# ---- beyondmenu.yaml ----
+slug: beyondmenu
+name: BeyondMenu
+category: aggregator
+website: https://www.beyondmenu.com
+
+signals:
+  - layer: url
+    pattern: '(?i)beyondmenu\.com'
+    weight: 1.0
+  - layer: iframe
+    src_pattern: '(?i)beyondmenu\.com'
+    weight: 1.0
+  - layer: link
+    href_pattern: '(?i)beyondmenu\.com'
+    weight: 0.7
+  - layer: dns
+    cname_pattern: '(?i)\.beyondmenu\.com$'
+    weight: 1.0
+
+---
+# ---- chownow.yaml ----
+slug: chownow
+name: ChowNow
+category: ordering
+website: https://chownow.com
+
+signals:
+  - layer: script
+    src_pattern: '(?i)chownow\.com'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)(?:order|widget)\.chownow\.com'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)chownow\.com'
+    weight: 0.7
+
+  - layer: text
+    pattern: '(?i)powered by chownow'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)data-chownow'
+    weight: 0.8
+
+  - layer: cookie
+    name_pattern: '(?i)^cn_|^chownow_'
+    weight: 0.6
+
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)chownow'
+    weight: 1.0
+
+  - layer: dns
+    cname_pattern: '(?i)\.chownow\.com$'
+    weight: 1.0
+
+---
+# ---- clover.yaml ----
+slug: clover
+name: Clover Online Ordering
+category: ordering
+website: https://www.clover.com/online-ordering
+
+signals:
+  - layer: url
+    pattern: '(?i)clover\.com/online-ordering'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)clover\.com'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)clover\.com'
+    weight: 0.6
+
+  - layer: script
+    src_pattern: '(?i)clover\.com|clover-cdn'
+    weight: 0.8
+
+  - layer: text
+    pattern: '(?i)powered by clover'
+    weight: 1.0
+
+  - layer: dns
+    cname_pattern: '(?i)\.clover\.com$'
+    weight: 1.0
+
+---
+# ---- doordash_storefront.yaml ----
+slug: doordash_storefront
+name: DoorDash Storefront
+category: ordering
+website: https://get.doordash.com/storefront
+notes: |
+  DoorDash's white-label "Storefront" product. Often the entire restaurant
+  site is hosted at order.online or doordash.com, or embedded as an iframe.
+
+signals:
+  - layer: url
+    pattern: '(?i)(order\.online|doordash\.com)'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(doordash|order\.online|cdn-icons\.doordash)'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)(doordash\.com|order\.online)'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)(doordash\.com|order\.online)'
+    weight: 0.8
+
+  - layer: text
+    pattern: '(?i)online ordering powered by doordash|doordash storefront'
+    weight: 1.0
+
+  - layer: meta
+    property: 'og:site_name'
+    content_pattern: '(?i)doordash|order\.online'
+    weight: 0.6
+
+  - layer: dns
+    cname_pattern: '(?i)\.(doordash\.com|order\.online)$'
+    weight: 1.0
+
+---
+# ---- flipdish.yaml ----
+slug: flipdish
+name: Flipdish
+category: ordering
+website: https://www.flipdish.com
+
+signals:
+  - layer: text
+    pattern: '(?i)powered by flipdish|app by flipdish'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(cdn|assets|api)\.flipdish\.(com|co)'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)flipdish\.(com|co)'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)flipdish\.(com|co)'
+    weight: 0.7
+
+  - layer: meta
+    property: 'og:site_name'
+    content_pattern: '(?i)flipdish'
+    weight: 0.6
+
+  - layer: dns
+    cname_pattern: '(?i)\.flipdish\.(com|co)$'
+    weight: 1.0
+
+---
+# ---- foodee.yaml ----
+slug: foodee
+name: Foodee
+category: aggregator
+website: https://www.food.ee
+notes: Canadian corporate-catering aggregator.
+
+signals:
+  - layer: url
+    pattern: '(?i)food\.ee|foodee\.com'
+    weight: 1.0
+  - layer: iframe
+    src_pattern: '(?i)(food\.ee|foodee\.com)'
+    weight: 1.0
+  - layer: link
+    href_pattern: '(?i)(food\.ee|foodee\.com)'
+    weight: 0.7
+  - layer: dns
+    cname_pattern: '(?i)\.(food\.ee|foodee\.com)$'
+    weight: 1.0
+
+---
+# ---- foodtec.yaml ----
+slug: foodtec
+name: FoodTec Solutions
+category: ordering
+website: https://foodtecsolutions.com
+notes: Pizza/QSR online ordering provider.
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)foodtecsolutions\.com|directinclude'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)foodtecsolutions\.com'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by foodtec'
+    weight: 1.0
+  - layer: dns
+    cname_pattern: '(?i)\.foodtecsolutions\.com$'
+    weight: 1.0
+
+---
+# ---- gloriafood.yaml ----
+slug: gloriafood
+name: GloriaFood
+category: ordering
+website: https://www.gloriafood.com
+notes: Free embeddable ordering widget. Very common on WordPress sites.
+
+signals:
+  - layer: script
+    src_pattern: '(?i)(cdn|www|m)\.gloriafood\.com|app\.gloriafood\.com'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)gloriafood\.com'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)gloriafood-restaurant-|data-gf-'
+    weight: 1.0
+
+  - layer: text
+    pattern: '(?i)powered by gloriafood'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)gloriafood\.com'
+    weight: 0.6
+
+---
+# ---- gotab.yaml ----
+slug: gotab
+name: GoTab
+category: ordering
+website: https://gotab.com
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)gotab\.com|gotab\.io'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(cdn|app)\.gotab\.(com|io)'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by gotab'
+    weight: 1.0
+  - layer: dns
+    cname_pattern: '(?i)\.gotab\.(com|io)$'
+    weight: 1.0
+
+---
+# ---- grubhub.yaml ----
+slug: grubhub
+name: Grubhub
+category: aggregator
+website: https://www.grubhub.com
+
+signals:
+  - layer: url
+    pattern: '(?i)grubhub\.com'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)grubhub\.com'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)grubhub\.com/restaurant/'
+    weight: 0.9
+
+  - layer: script
+    src_pattern: '(?i)grubhub\.com|assets\.grubhub\.com'
+    weight: 0.9
+
+  - layer: meta
+    property: 'og:site_name'
+    content_pattern: '(?i)grubhub'
+    weight: 0.7
+
+  - layer: dns
+    cname_pattern: '(?i)\.grubhub\.com$'
+    weight: 1.0
+
+---
+# ---- hungerrush.yaml ----
+slug: hungerrush
+name: HungerRush
+category: ordering
+website: https://www.hungerrush.com
+notes: Acquired Revention. Strong in pizza vertical.
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)(hungerrush|revention)\.com'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(cdn|app|order)\.(hungerrush|revention)\.com'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by (hungerrush|revention)'
+    weight: 1.0
+  - layer: dns
+    cname_pattern: '(?i)\.(hungerrush|revention)\.com$'
+    weight: 1.0
+
+---
+# ---- justeat.yaml ----
+slug: justeat
+name: Just Eat
+category: aggregator
+website: https://www.just-eat.com
+notes: Parent of SkipTheDishes (Canada).
+
+signals:
+  - layer: url
+    pattern: '(?i)just-?eat\.(com|ca|co\.uk|ie|fr|nl)'
+    weight: 1.0
+  - layer: iframe
+    src_pattern: '(?i)just-?eat\.'
+    weight: 1.0
+  - layer: link
+    href_pattern: '(?i)just-?eat\.'
+    weight: 0.7
+  - layer: dns
+    cname_pattern: '(?i)\.just-?eat\.'
+    weight: 1.0
+
+---
+# ---- lightspeed.yaml ----
+slug: lightspeed
+name: Lightspeed (ordering)
+category: ordering
+website: https://www.lightspeedhq.com
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)(order|app)\.lightspeedhq\.com|lightspeedordering'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)lightspeedhq\.com|lightspeedordering'
+    weight: 1.0
+
+  - layer: text
+    pattern: '(?i)powered by lightspeed'
+    weight: 1.0
+
+  - layer: dns
+    cname_pattern: '(?i)\.lightspeedhq\.com$'
+    weight: 1.0
+
+---
+# ---- lunchbox.yaml ----
+slug: lunchbox
+name: Lunchbox
+category: ordering
+website: https://lunchbox.io
+
+signals:
+  - layer: script
+    src_pattern: '(?i)(cdn|app|static)\.lunchbox\.io|lunchbox-cdn'
+    weight: 1.0
+  - layer: iframe
+    src_pattern: '(?i)lunchbox\.io'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by lunchbox'
+    weight: 1.0
+  - layer: link
+    href_pattern: '(?i)lunchbox\.io'
+    weight: 0.6
+  - layer: dns
+    cname_pattern: '(?i)\.lunchbox\.io$'
+    weight: 1.0
+
+---
+# ---- meemup.yaml ----
+slug: meemup
+name: Meemup
+category: ordering
+website: https://meemup.com
+notes: |
+  Small ordering platform first spotted on ottawa2for1pizza.meemup.com
+  during menu.ca legacy scan. Uses *.meemup.com subdomain pattern.
+  Needs more reconnaissance — current fingerprint relies only on URL.
+
+signals:
+  - layer: url
+    pattern: '(?i)meemup\.(com|ca)'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)meemup\.(com|ca)'
+    weight: 1.0
+
+  - layer: dns
+    cname_pattern: '(?i)\.meemup\.(com|ca)$'
+    weight: 1.0
+
+  - layer: text
+    pattern: '(?i)powered by meemup'
+    weight: 1.0
+
+---
+# ---- menudrive.yaml ----
+slug: menudrive
+name: MenuDrive
+category: ordering
+website: https://menudrive.com
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)menudrive\.com'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(cdn|app|order)\.menudrive\.com'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by menudrive'
+    weight: 1.0
+  - layer: dns
+    cname_pattern: '(?i)\.menudrive\.com$'
+    weight: 1.0
+
+---
+# ---- menutiger.yaml ----
+slug: menutiger
+name: MenuTiger
+category: ordering
+website: https://www.menutiger.com
+notes: QR-code menu + ordering platform.
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)menutiger\.com'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(cdn|app|api)\.menutiger\.com'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by menutiger'
+    weight: 1.0
+  - layer: dns
+    cname_pattern: '(?i)\.menutiger\.com$'
+    weight: 1.0
+
+---
+# ---- menuv1.yaml ----
+slug: menuv1
+name: menu.ca v1
+category: ordering
+website: https://menu.ca
+notes: |
+  James's legacy PHP/CodeIgniter platform. All ~600 restaurant sites resolve
+  (after CF) to 198.27.74.33. Apache + PHP 5.6/7.4. Cookie name `ci_session`.
+  Some still use vanity NS ns1/ns2.menuwebhost.com.
+
+signals:
+  - layer: dns
+    a_record: 198.27.74.33
+    weight: 1.0
+    note: Direct A record to v1 origin
+
+  - layer: header
+    field: server
+    match: '(?i)apache'
+    weight: 0.4
+
+  - layer: header
+    field: x-powered-by
+    match: '(?i)PHP/(5\.6|7\.4)'
+    weight: 0.4
+
+  - layer: cookie
+    name_pattern: '^ci_session$'
+    weight: 0.5
+    note: CodeIgniter session cookie (also used elsewhere — weight low)
+
+  - layer: url
+    pattern: '(?i)\.menu\.ca$|//[^/]+\.menu\.ca/'
+    weight: 0.5
+    note: Restaurant subdomain on menu.ca
+
+  - layer: html
+    pattern: '(?i)/api/v1/restaurant|menu\.ca/(?:cdn|images)'
+    weight: 0.6
+
+  - layer: html
+    pattern: '(?i)menuwebhost\.com'
+    weight: 0.6
+
+  - layer: dns
+    ns_pattern: '(?i)menuwebhost\.com$'
+    weight: 0.8
+
+  - layer: html
+    pattern: 'name="csrf_test_name"'
+    weight: 0.5
+    note: CodeIgniter CSRF token in form
+
+---
+# ---- menuv2.yaml ----
+slug: menuv2
+name: menu.ca v2 (aggregator)
+category: aggregator
+website: https://menu.ca
+notes: |
+  James's aggregator/admin platform. Origin IP 192.99.44.34, port 127 SSH.
+  Nginx + PHP 7.4 + CodeIgniter on Ubuntu 20.04. files.menu.ca and the
+  admin panel live here.
+
+signals:
+  - layer: dns
+    a_record: 192.99.44.34
+    weight: 1.0
+
+  - layer: header
+    field: server
+    match: '(?i)nginx'
+    weight: 0.3
+
+  - layer: header
+    field: x-powered-by
+    match: '(?i)PHP/7\.4'
+    weight: 0.2
+
+  - layer: cookie
+    name_pattern: '^ci_session$'
+    weight: 0.4
+
+  - layer: html
+    pattern: '(?i)aggregator-admin\.menu\.ca|files\.menu\.ca'
+    weight: 0.9
+
+  - layer: url
+    pattern: '(?i)//(aggregator|admin|files|statements)\.menu\.ca'
+    weight: 1.0
+
+  - layer: url
+    pattern: '(?i)//[^/]+\.menu\.ca/aggregator/'
+    weight: 0.8
+
+---
+# ---- olo.yaml ----
+slug: olo
+name: Olo
+category: ordering
+website: https://www.olo.com
+notes: |
+  Olo Dine, Olo Network. Powers many large chains (Wingstop, Five Guys,
+  Shake Shack). Often the public-facing brand site is custom but ordering
+  flow runs on Olo.
+
+signals:
+  - layer: url
+    pattern: '(?i)olo\.com'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(cdn|api|app)\.olo\.com'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)olo\.com'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)olo\.com'
+    weight: 0.7
+
+  - layer: text
+    pattern: '(?i)powered by olo'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)data-olo'
+    weight: 0.6
+
+  - layer: dns
+    cname_pattern: '(?i)\.olo\.com$'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)olo-noc\.olocdn\.net|olocdn\.net'
+    weight: 1.0
+
+---
+# ---- opentable.yaml ----
+slug: opentable
+name: OpenTable
+category: reservations
+website: https://www.opentable.com
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)opentable\.com'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(www|secure|otrestaurant)\.opentable\.com'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)opentable\.com/restref'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)opentable-widget|ot-widget'
+    weight: 0.8
+
+---
+# ---- orderable.yaml ----
+slug: orderable
+name: Orderable
+category: ordering
+website: https://orderable.com
+notes: WooCommerce plugin specialized for restaurant ordering.
+
+signals:
+  - layer: html
+    pattern: '(?i)/wp-content/plugins/orderable/'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)class="[^"]*orderable-|orderable-store-hours'
+    weight: 0.9
+
+  - layer: link
+    href_pattern: '(?i)orderable\.com'
+    weight: 0.5
+
+---
+# ---- order_with_google.yaml ----
+slug: order_with_google
+name: Order with Google
+category: aggregator
+website: https://food.google.com
+notes: |
+  Google's "Order online" button on Maps/Search routes through partner
+  providers (DoorDash, Olo, ChowNow, Olo, etc.). The food.google.com URL
+  itself is the tell.
+
+signals:
+  - layer: url
+    pattern: '(?i)food\.google\.com|google\.com/maps/place/.*service=order'
+    weight: 1.0
+  - layer: iframe
+    src_pattern: '(?i)food\.google\.com'
+    weight: 1.0
+  - layer: link
+    href_pattern: '(?i)food\.google\.com'
+    weight: 0.9
+
+---
+# ---- owner.yaml ----
+slug: owner
+name: Owner.com
+category: website-builder
+website: https://www.owner.com
+notes: |
+  Fast-growing direct-ordering website builder for indie restaurants. Often
+  used to bypass DoorDash/UE commissions.
+
+signals:
+  - layer: url
+    pattern: '(?i)getowner\.com|owner\.com'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(cdn\.|app\.)?(getowner|owner)\.com'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)(getowner|owner)\.com'
+    weight: 1.0
+
+  - layer: text
+    pattern: '(?i)powered by owner'
+    weight: 1.0
+
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)owner\.com'
+    weight: 1.0
+
+  - layer: dns
+    cname_pattern: '(?i)\.(getowner|owner)\.com$'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)owner-cms|class="[^"]*owner-'
+    weight: 0.5
+
+---
+# ---- popmenu.yaml ----
+slug: popmenu
+name: Popmenu
+category: website-builder
+website: https://www.popmenu.com
+
+signals:
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)popmenu'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(cdn|app|api)\.popmenu\.com'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)popmenu\.com'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)popmenu\.com'
+    weight: 0.7
+
+  - layer: text
+    pattern: '(?i)powered by popmenu'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)popmenu-cdn|class="[^"]*popmenu-'
+    weight: 0.6
+
+  - layer: dns
+    cname_pattern: '(?i)\.popmenu\.com$'
+    weight: 1.0
+
+---
+# ---- restaurantsystems.yaml ----
+slug: restaurantsystems
+name: Restaurant Systems Pro
+category: ordering
+website: https://restaurantsystemspro.net
+notes: Independent ordering platform popular among US pizzerias.
+
+signals:
+  - layer: url
+    pattern: '(?i)restaurantsystemspro\.net'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)restaurantsystemspro\.net'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)restaurantsystemspro\.net'
+    weight: 1.0
+
+  - layer: text
+    pattern: '(?i)restaurant systems pro'
+    weight: 0.8
+
+  - layer: dns
+    cname_pattern: '(?i)\.restaurantsystemspro\.net$'
+    weight: 1.0
+
+---
+# ---- restolabs.yaml ----
+slug: restolabs
+name: Restolabs
+category: ordering
+website: https://www.restolabs.com
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)restolabs\.com'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(cdn|app)\.restolabs\.com'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by restolabs'
+    weight: 1.0
+  - layer: dns
+    cname_pattern: '(?i)\.restolabs\.com$'
+    weight: 1.0
+
+---
+# ---- restomenu.yaml ----
+slug: restomenu
+name: RestoMenu
+category: ordering
+website: https://restomenu.ca
+notes: Canadian ordering platform.
+
+signals:
+  - layer: url
+    pattern: '(?i)restomenu\.(ca|com)'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)restomenu\.(ca|com)'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)restomenu\.(ca|com)'
+    weight: 1.0
+
+  - layer: text
+    pattern: '(?i)powered by restomenu'
+    weight: 1.0
+
+  - layer: dns
+    cname_pattern: '(?i)\.restomenu\.(ca|com)$'
+    weight: 1.0
+
+---
+# ---- resy.yaml ----
+slug: resy
+name: Resy
+category: reservations
+website: https://resy.com
+notes: AmEx-owned reservations platform.
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)resy\.com|widgets\.resy\.com'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(widgets|cdn|api)\.resy\.com'
+    weight: 1.0
+  - layer: link
+    href_pattern: '(?i)resy\.com'
+    weight: 0.6
+  - layer: html
+    pattern: '(?i)resy-button|resy-widget'
+    weight: 0.9
+
+---
+# ---- revel.yaml ----
+slug: revel
+name: Revel Systems
+category: ordering
+website: https://revelsystems.com
+notes: |
+  Revel Systems POS + online ordering. URL pattern: *.revelup.online for
+  the customer-facing storefront, *.revelup.com for backend/admin.
+
+signals:
+  - layer: url
+    pattern: '(?i)revelup\.(com|online)'
+    weight: 1.0
+  - layer: iframe
+    src_pattern: '(?i)revelup\.(com|online)|revelsystems'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(cdn|app)\.revelup\.(com|online)'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by revel'
+    weight: 0.9
+  - layer: dns
+    cname_pattern: '(?i)\.revelup\.(com|online)$'
+    weight: 1.0
+
+---
+# ---- skipthedishes.yaml ----
+slug: skipthedishes
+name: SkipTheDishes
+category: aggregator
+website: https://www.skipthedishes.com
+notes: Canadian; subsidiary of Just Eat Takeaway.
+
+signals:
+  - layer: url
+    pattern: '(?i)skipthedishes\.com'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)skipthedishes\.com'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)skipthedishes\.com'
+    weight: 0.8
+
+  - layer: text
+    pattern: '(?i)skip\s*the\s*dishes'
+    weight: 0.4
+
+  - layer: meta
+    property: 'og:site_name'
+    content_pattern: '(?i)skip\s*the\s*dishes'
+    weight: 0.7
+
+  - layer: dns
+    cname_pattern: '(?i)\.skipthedishes\.com$'
+    weight: 1.0
+
+---
+# ---- slice.yaml ----
+slug: slice
+name: Slice
+category: ordering
+website: https://slicelife.com
+notes: Pizza-specialist online ordering platform.
+
+signals:
+  - layer: url
+    pattern: '(?i)slicelife\.com'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(cdn|assets)\.slicelife\.com'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)slicelife\.com'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)slicelife\.com'
+    weight: 0.7
+
+  - layer: text
+    pattern: '(?i)powered by slice'
+    weight: 1.0
+
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)slice'
+    weight: 0.8
+
+  - layer: dns
+    cname_pattern: '(?i)\.slicelife\.com$'
+    weight: 1.0
+
+---
+# ---- smooth_commerce.yaml ----
+slug: smooth_commerce
+name: Smooth Commerce
+category: ordering
+website: https://www.smoothcommerce.tech
+notes: Toronto-based online ordering / loyalty provider, used by mid-size CA chains.
+
+signals:
+  - layer: script
+    src_pattern: '(?i)smoothcommerce\.tech'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)smoothcommerce\.tech|smoothpay'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)smoothcommerce\.tech'
+    weight: 0.7
+
+  - layer: text
+    pattern: '(?i)powered by smooth commerce|smoothpay'
+    weight: 1.0
+
+  - layer: dns
+    cname_pattern: '(?i)\.smoothcommerce\.tech$'
+    weight: 1.0
+
+---
+# ---- spothopper.yaml ----
+slug: spothopper
+name: SpotHopper
+category: website-builder
+website: https://spothopper.com
+
+signals:
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)spothopper'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(cdn|app|assets)\.spothopper\.com'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by spothopper'
+    weight: 1.0
+  - layer: html
+    pattern: '(?i)spothopper-cdn|spothopper-widget'
+    weight: 0.7
+  - layer: dns
+    cname_pattern: '(?i)\.spothopper\.com$'
+    weight: 1.0
+
+---
+# ---- spotonline.yaml ----
+slug: spoton
+name: SpotOn (online ordering)
+category: ordering
+website: https://www.spoton.com
+
+signals:
+  - layer: url
+    pattern: '(?i)spoton\.com'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)spoton\.com'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(cdn|app|order)\.spoton\.com'
+    weight: 1.0
+
+  - layer: text
+    pattern: '(?i)powered by spoton'
+    weight: 1.0
+
+  - layer: dns
+    cname_pattern: '(?i)\.spoton\.com$'
+    weight: 1.0
+
+---
+# ---- square_online.yaml ----
+slug: square_online
+name: Square Online (Weebly)
+category: website-builder
+website: https://squareup.com/online-store
+notes: Square's website builder (formerly Weebly). Includes Square Online Ordering.
+
+signals:
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)square online|weebly'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(editmysite|weeblycloud|square-web-payments|squarecdn)\.com'
+    weight: 0.9
+
+  - layer: text
+    pattern: '(?i)powered by (square online|weebly)|made with square'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)w-square-online|squareup\.site'
+    weight: 0.8
+
+  - layer: dns
+    cname_pattern: '(?i)\.(weeblysite|square\.site|squareup\.site)$'
+    weight: 1.0
+
+---
+# ---- squarespace.yaml ----
+slug: squarespace
+name: Squarespace
+category: website-builder
+website: https://www.squarespace.com
+
+signals:
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)squarespace'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(static1|assets|images)\.squarespace(-cdn)?\.com'
+    weight: 0.9
+
+  - layer: html
+    pattern: '(?i)Static\.SQUARESPACE_CONTEXT|class="sqs-'
+    weight: 1.0
+
+  - layer: header
+    field: x-served-by
+    match: '(?i)squarespace'
+    weight: 1.0
+
+---
+# ---- tillster.yaml ----
+slug: tillster
+name: Tillster
+category: ordering
+website: https://www.tillster.com
+notes: Powers many large QSR chains (KFC, Burger King franchisees, etc.).
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)tillster\.com'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(cdn|api|app)\.tillster\.com'
+    weight: 1.0
+  - layer: link
+    href_pattern: '(?i)tillster\.com'
+    weight: 0.6
+  - layer: dns
+    cname_pattern: '(?i)\.tillster\.com$'
+    weight: 1.0
+
+---
+# ---- toast.yaml ----
+slug: toast
+name: Toast
+category: ordering
+website: https://pos.toasttab.com
+
+signals:
+  - layer: url
+    pattern: '(?i)toasttab\.com'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(cdn|ws-api|api)\.toasttab\.com'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)toasttab\.com'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)toasttab\.com'
+    weight: 0.8
+
+  - layer: text
+    pattern: '(?i)powered by toast'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)class="[^"]*toast-'
+    weight: 0.5
+
+  - layer: dns
+    cname_pattern: '(?i)\.toasttab\.com$'
+    weight: 1.0
+
+  - layer: meta
+    property: 'og:site_name'
+    content_pattern: '(?i)toast'
+    weight: 0.4
+
+---
+# ---- tock.yaml ----
+slug: tock
+name: Tock
+category: reservations
+website: https://www.exploretock.com
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)(www\.)?exploretock\.com'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)exploretock\.com|tockcdn'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)exploretock\.com'
+    weight: 0.7
+
+  - layer: text
+    pattern: '(?i)powered by tock'
+    weight: 1.0
+
+---
+# ---- touchbistro.yaml ----
+slug: touchbistro
+name: TouchBistro
+category: ordering
+website: https://www.touchbistro.com
+
+signals:
+  - layer: url
+    pattern: '(?i)touchbistro\.com'
+    weight: 1.0
+  - layer: iframe
+    src_pattern: '(?i)(order|app)\.touchbistro\.com'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)touchbistro\.com|tbcdn'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by touchbistro'
+    weight: 1.0
+  - layer: dns
+    cname_pattern: '(?i)\.touchbistro\.com$'
+    weight: 1.0
+
+---
+# ---- ubereats.yaml ----
+slug: ubereats
+name: Uber Eats
+category: aggregator
+website: https://www.ubereats.com
+
+signals:
+  - layer: url
+    pattern: '(?i)ubereats\.com'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(cn-geo1|d1a3f4spazzrp4)\.cloudfront\.net|ubereats\.com|uber-frontends'
+    weight: 0.6
+
+  - layer: iframe
+    src_pattern: '(?i)ubereats\.com'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)ubereats\.com/store/'
+    weight: 0.9
+
+  - layer: meta
+    property: 'og:site_name'
+    content_pattern: '(?i)uber\s*eats'
+    weight: 0.7
+
+  - layer: dns
+    cname_pattern: '(?i)\.ubereats\.com$'
+    weight: 1.0
+
+---
+# ---- ueat.yaml ----
+slug: ueat
+name: UEAT
+category: ordering
+website: https://www.ueat.io
+notes: Quebec-based online ordering provider. Common in Canadian (esp. QC) restaurants.
+
+signals:
+  - layer: url
+    pattern: '(?i)ueat\.io|order-online\.ai'
+    weight: 1.0
+
+  - layer: dns
+    cname_pattern: '(?i)\.order-online\.ai$'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(cdn|app|api|widget)\.ueat\.io'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)ueat\.io'
+    weight: 1.0
+
+  - layer: link
+    href_pattern: '(?i)ueat\.io'
+    weight: 0.7
+
+  - layer: text
+    pattern: '(?i)(propulsé par|powered by)\s*ueat'
+    weight: 1.0
+
+  - layer: dns
+    cname_pattern: '(?i)\.ueat\.io$'
+    weight: 1.0
+
+---
+# ---- wix_restaurants.yaml ----
+slug: wix_restaurants
+name: Wix Restaurants
+category: website-builder
+website: https://www.wix.com/restaurants
+notes: Wix's restaurant ordering module. Site itself shows generic Wix tells.
+
+signals:
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)wix\.com|wix website builder'
+    weight: 0.6
+
+  - layer: header
+    field: x-wix-request-id
+    match: '.+'
+    weight: 1.0
+
+  - layer: script
+    src_pattern: '(?i)(parastorage|wixstatic|wix\.com)'
+    weight: 0.5
+
+  - layer: html
+    pattern: '(?i)wix-restaurants|restaurants-client'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)data-mesh-id="[^"]*restaurants'
+    weight: 1.0
+
+  - layer: iframe
+    src_pattern: '(?i)restaurants\.wixapps\.net'
+    weight: 1.0
+
+---
+# ---- wix.yaml ----
+slug: wix
+name: Wix (generic)
+category: website-builder
+website: https://www.wix.com
+notes: |
+  Generic Wix detection — site is built on Wix but no Wix Restaurants
+  module is detected. Pair with wix_restaurants for full picture.
+
+signals:
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)wix\.com|wix website builder'
+    weight: 0.9
+  - layer: header
+    field: x-wix-request-id
+    match: '.+'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(parastorage|wixstatic|static\.wixstatic|wix\.com)'
+    weight: 0.6
+  - layer: html
+    pattern: '(?i)data-wix-|wix-warmup-data'
+    weight: 0.5
+
+---
+# ---- woocommerce.yaml ----
+slug: woocommerce
+name: WooCommerce
+category: ecommerce
+website: https://woocommerce.com
+
+signals:
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)woocommerce'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)wc-block|woocommerce-'
+    weight: 0.8
+
+  - layer: html
+    pattern: '(?i)/wp-content/plugins/woocommerce/'
+    weight: 1.0
+
+---
+# ---- wordpress.yaml ----
+slug: wordpress
+name: WordPress
+category: website-builder
+website: https://wordpress.org
+notes: |
+  Detects WordPress as the underlying CMS. Doesn't say which ordering plugin.
+  Pair with gloriafood / orderable / woofood detectors for full picture.
+
+signals:
+  - layer: meta
+    name: generator
+    content_pattern: '(?i)wordpress'
+    weight: 1.0
+
+  - layer: html
+    pattern: '(?i)/wp-content/|/wp-includes/'
+    weight: 0.9
+
+  - layer: link
+    href_pattern: '(?i)/wp-json/'
+    weight: 0.8
+
+  - layer: html
+    pattern: '(?i)wp-block-'
+    weight: 0.5
+
+  - layer: header
+    field: link
+    match: '(?i)wp-json'
+    weight: 0.7
+
+---
+# ---- zuppler.yaml ----
+slug: zuppler
+name: Zuppler
+category: ordering
+website: https://www.zuppler.com
+
+signals:
+  - layer: iframe
+    src_pattern: '(?i)zuppler\.com|app\.zuppler'
+    weight: 1.0
+  - layer: script
+    src_pattern: '(?i)(cdn|app|m)\.zuppler\.com'
+    weight: 1.0
+  - layer: text
+    pattern: '(?i)powered by zuppler'
+    weight: 1.0
+  - layer: dns
+    cname_pattern: '(?i)\.zuppler\.com$'
+    weight: 1.0
+
+---
